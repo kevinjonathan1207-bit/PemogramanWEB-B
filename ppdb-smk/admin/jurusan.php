@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/app.php';
 
-require_role('admin');
+require_role(['admin']);
 
 $errors = [];
 $form   = ['id' => 0, 'kode' => '', 'nama_jurusan' => '', 'deskripsi' => '', 'kuota' => '', 'is_active' => 1];
@@ -33,6 +33,7 @@ if (is_post()) {
 
         $stmt = $pdo->prepare('DELETE FROM jurusan WHERE id = ?');
         $stmt->execute([$id]);
+        catat_log($pdo, current_user_id(), 'Hapus Jurusan', 'Menghapus jurusan ' . $jurusan['kode'] . ' - ' . $jurusan['nama_jurusan'] . '.');
         set_flash('success', 'Jurusan ' . $jurusan['nama_jurusan'] . ' berhasil dihapus.');
         redirect('admin/jurusan.php');
     }
@@ -42,6 +43,13 @@ if (is_post()) {
         $stmt = $pdo->prepare('UPDATE jurusan SET is_active = 1 - is_active WHERE id = ?');
         $stmt->execute([$id]);
         if ($stmt->rowCount() > 0) {
+            $stmt = $pdo->prepare('SELECT kode, nama_jurusan, is_active FROM jurusan WHERE id = ?');
+            $stmt->execute([$id]);
+            $j = $stmt->fetch();
+            if ($j) {
+                catat_log($pdo, current_user_id(), 'Ubah Status Jurusan', 'Jurusan ' . $j['kode'] . ' - ' . $j['nama_jurusan']
+                    . ' diubah menjadi ' . ((int) $j['is_active'] === 1 ? 'Aktif' : 'Nonaktif') . '.');
+            }
             set_flash('success', 'Status jurusan berhasil diubah.');
         } else {
             set_flash('danger', 'Jurusan tidak ditemukan.');
@@ -93,6 +101,7 @@ if (is_post()) {
                 if ($action === 'create') {
                     $stmt = $pdo->prepare('INSERT INTO jurusan (kode, nama_jurusan, deskripsi, kuota, is_active) VALUES (?, ?, ?, ?, ?)');
                     $stmt->execute([$form['kode'], $form['nama_jurusan'], $form['deskripsi'] ?: null, $kuota, $form['is_active']]);
+                    catat_log($pdo, current_user_id(), 'Tambah Jurusan', 'Menambahkan jurusan ' . $form['kode'] . ' - ' . $form['nama_jurusan'] . ' (kuota ' . $kuota . ').');
                     set_flash('success', 'Jurusan ' . $form['nama_jurusan'] . ' berhasil ditambahkan.');
                 } else {
                     $stmt = $pdo->prepare('SELECT COUNT(*) FROM jurusan WHERE id = ?');
@@ -103,6 +112,8 @@ if (is_post()) {
                     }
                     $stmt = $pdo->prepare('UPDATE jurusan SET kode = ?, nama_jurusan = ?, deskripsi = ?, kuota = ?, is_active = ? WHERE id = ?');
                     $stmt->execute([$form['kode'], $form['nama_jurusan'], $form['deskripsi'] ?: null, $kuota, $form['is_active'], $form['id']]);
+                    catat_log($pdo, current_user_id(), 'Ubah Jurusan', 'Memperbarui jurusan #' . $form['id'] . ' menjadi ' . $form['kode'] . ' - ' . $form['nama_jurusan']
+                        . ' (kuota ' . $kuota . ', ' . ($form['is_active'] ? 'aktif' : 'nonaktif') . ').');
                     set_flash('success', 'Jurusan ' . $form['nama_jurusan'] . ' berhasil diperbarui.');
                 }
                 redirect('admin/jurusan.php');

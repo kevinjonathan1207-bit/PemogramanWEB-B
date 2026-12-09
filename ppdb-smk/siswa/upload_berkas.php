@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/app.php';
 
-require_role('siswa');
+require_role(['siswa']);
 
 $user  = current_user();
 $siswa = get_siswa_by_user($pdo, (int) $user['id']);
@@ -165,6 +165,9 @@ if (is_post()) {
             $stmt->execute([(int) $pendaftaran['id'], $jenis, $originalName, $relPath, (int) $file['size']]);
             set_flash('success', 'Berkas ' . $jenis . ' berhasil diunggah.');
         }
+
+        catat_log($pdo, (int) $user['id'], 'Upload Berkas', ($existing ? 'Mengganti' : 'Mengunggah') . ' berkas ' . $jenis
+            . ' untuk ' . $pendaftaran['no_pendaftaran'] . ' (' . format_bytes((int) $file['size']) . ').');
 
         // Jika sebelumnya ditolak, kembalikan ke antrean verifikasi saat siswa memperbaiki berkas
         if ($pendaftaran['status_verifikasi'] === 'Ditolak') {

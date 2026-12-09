@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/app.php';
 
-require_role('admin');
+require_role(['admin']);
 
 $admin = current_user();
 
@@ -83,6 +83,13 @@ if (is_post()) {
             ? $catatan
             : 'Hasil seleksi diubah dari ' . $p['hasil_seleksi'] . ' menjadi ' . $hasilBaru . ' (jurusan ' . $jurusan['nama_jurusan'] . ').';
         add_riwayat($pdo, $pendaftaranId, 'Seleksi: ' . $hasilBaru, $keterangan, (string) $admin['nama']);
+        catat_log(
+            $pdo,
+            (int) $admin['id'],
+            'Penetapan Seleksi',
+            $p['no_pendaftaran'] . ' (' . $p['nama_lengkap'] . '): ' . $p['hasil_seleksi'] . ' → ' . $hasilBaru
+                . ' pada jurusan ' . $jurusan['nama_jurusan'] . '.' . ($catatan !== '' ? ' Catatan: ' . $catatan : '')
+        );
 
         $pdo->commit();
         set_flash('success', 'Hasil seleksi ' . $p['nama_lengkap'] . ' (' . $p['no_pendaftaran'] . ') ditetapkan: ' . $hasilBaru . '.');

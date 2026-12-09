@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/app.php';
 
-require_role('admin');
+require_role(['admin']);
 
 // ------------------------------------------------------------
 // Mode detail: ?id=USER_ID
@@ -14,7 +14,7 @@ if ($detailId > 0) {
     $stmt = $pdo->prepare(
         "SELECT u.id AS user_id, u.nama AS nama_akun, u.email, u.created_at AS tgl_akun,
                 s.id AS siswa_id, s.nisn, s.nama_lengkap, s.jenis_kelamin, s.tempat_lahir, s.tanggal_lahir,
-                s.alamat, s.asal_sekolah, s.no_hp, s.updated_at,
+                s.alamat, s.asal_sekolah, s.no_hp, s.foto, s.updated_at,
                 p.id AS pendaftaran_id, p.no_pendaftaran, p.status_verifikasi, p.hasil_seleksi, p.catatan_admin, p.tanggal_daftar,
                 j.kode AS kode_jurusan, j.nama_jurusan
          FROM users u
@@ -73,7 +73,7 @@ if ($biodata === 'lengkap') {
 }
 
 $sql = "SELECT u.id AS user_id, u.nama AS nama_akun, u.email, u.created_at AS tgl_akun,
-               s.id AS siswa_id, s.nisn, s.nama_lengkap, s.jenis_kelamin, s.asal_sekolah, s.no_hp,
+               s.id AS siswa_id, s.nisn, s.nama_lengkap, s.jenis_kelamin, s.asal_sekolah, s.no_hp, s.foto,
                p.id AS pendaftaran_id, p.no_pendaftaran, p.status_verifikasi, p.hasil_seleksi,
                j.kode AS kode_jurusan
         FROM users u
@@ -114,18 +114,34 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php if (!$detail['siswa_id']): ?>
                         <div class="alert alert-warning mb-0">Calon siswa ini belum mengisi biodata.</div>
                     <?php else: ?>
-                        <table class="table table-sm detail-table mb-0">
-                            <tr><th>NISN</th><td class="font-monospace"><?= e($detail['nisn']) ?></td></tr>
-                            <tr><th>Nama Lengkap</th><td><?= e($detail['nama_lengkap']) ?></td></tr>
-                            <tr><th>Jenis Kelamin</th><td><?= e($detail['jenis_kelamin']) ?></td></tr>
-                            <tr><th>Tempat, Tgl Lahir</th><td><?= e($detail['tempat_lahir']) ?>, <?= e(format_tanggal($detail['tanggal_lahir'])) ?></td></tr>
-                            <tr><th>Alamat</th><td><?= nl2br(e($detail['alamat'])) ?></td></tr>
-                            <tr><th>Asal Sekolah</th><td><?= e($detail['asal_sekolah']) ?></td></tr>
-                            <tr><th>No. HP</th><td><?= e($detail['no_hp']) ?></td></tr>
-                            <tr><th>Email Akun</th><td><?= e($detail['email']) ?></td></tr>
-                            <tr><th>Akun Dibuat</th><td><?= e(format_tanggal($detail['tgl_akun'], true)) ?></td></tr>
-                            <tr><th>Biodata Diperbarui</th><td><?= e(format_tanggal($detail['updated_at'], true)) ?></td></tr>
-                        </table>
+                        <div class="d-flex flex-column flex-sm-row gap-4">
+                            <div class="detail-foto">
+                                <?php if (foto_exists($detail['foto'])): ?>
+                                    <a href="#" data-preview="<?= e(foto_url($detail['foto'])) ?>" data-preview-type="image"
+                                       data-preview-title="<?= e('Pas Foto - ' . $detail['nama_lengkap']) ?>" title="Perbesar foto">
+                                        <?= foto_html($detail['foto'], (string) $detail['nama_lengkap'], 120, 160) ?>
+                                    </a>
+                                    <small class="text-muted">Pas Foto 3x4</small>
+                                <?php else: ?>
+                                    <?= foto_html(null, (string) $detail['nama_lengkap'], 120, 160) ?>
+                                    <small class="text-muted">Belum ada foto</small>
+                                <?php endif; ?>
+                            </div>
+                            <div class="flex-grow-1">
+                                <table class="table table-sm detail-table mb-0">
+                                    <tr><th>NISN</th><td class="font-monospace"><?= e($detail['nisn']) ?></td></tr>
+                                    <tr><th>Nama Lengkap</th><td><?= e($detail['nama_lengkap']) ?></td></tr>
+                                    <tr><th>Jenis Kelamin</th><td><?= e($detail['jenis_kelamin']) ?></td></tr>
+                                    <tr><th>Tempat, Tgl Lahir</th><td><?= e($detail['tempat_lahir']) ?>, <?= e(format_tanggal($detail['tanggal_lahir'])) ?></td></tr>
+                                    <tr><th>Alamat</th><td><?= nl2br(e($detail['alamat'])) ?></td></tr>
+                                    <tr><th>Asal Sekolah</th><td><?= e($detail['asal_sekolah']) ?></td></tr>
+                                    <tr><th>No. HP</th><td><?= e($detail['no_hp']) ?></td></tr>
+                                    <tr><th>Email Akun</th><td><?= e($detail['email']) ?></td></tr>
+                                    <tr><th>Akun Dibuat</th><td><?= e(format_tanggal($detail['tgl_akun'], true)) ?></td></tr>
+                                    <tr><th>Biodata Diperbarui</th><td><?= e(format_tanggal($detail['updated_at'], true)) ?></td></tr>
+                                </table>
+                            </div>
+                        </div>
                     <?php endif; ?>
                 </div>
             </div>
@@ -253,13 +269,23 @@ require_once __DIR__ . '/../includes/header.php';
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th>#</th><th>Nama</th><th>NISN</th><th>L/P</th><th>Asal Sekolah</th><th>No. HP</th>
+                            <th class="foto-col">Foto</th><th>#</th><th>Nama</th><th>NISN</th><th>L/P</th><th>Asal Sekolah</th><th>No. HP</th>
                             <th>No. Pendaftaran</th><th>Jurusan</th><th>Verifikasi</th><th>Hasil</th><th></th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($rows as $i => $r): ?>
                             <tr>
+                                <td class="foto-col">
+                                    <?php if (foto_exists($r['foto'])): ?>
+                                        <a href="#" data-preview="<?= e(foto_url($r['foto'])) ?>" data-preview-type="image"
+                                           data-preview-title="<?= e('Pas Foto - ' . ($r['nama_lengkap'] ?? $r['nama_akun'])) ?>" title="Perbesar foto">
+                                            <?= foto_html($r['foto'], (string) ($r['nama_lengkap'] ?? $r['nama_akun']), 45, 60) ?>
+                                        </a>
+                                    <?php else: ?>
+                                        <?= foto_html(null, (string) ($r['nama_lengkap'] ?? $r['nama_akun']), 45, 60) ?>
+                                    <?php endif; ?>
+                                </td>
                                 <td><?= $i + 1 ?></td>
                                 <td>
                                     <div class="fw-semibold"><?= e($r['nama_lengkap'] ?? $r['nama_akun']) ?></div>
@@ -281,7 +307,7 @@ require_once __DIR__ . '/../includes/header.php';
                             </tr>
                         <?php endforeach; ?>
                         <?php if (empty($rows)): ?>
-                            <tr><td colspan="11" class="text-center text-muted py-4">Tidak ada data yang sesuai filter.</td></tr>
+                            <tr><td colspan="12" class="text-center text-muted py-4">Tidak ada data yang sesuai filter.</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>

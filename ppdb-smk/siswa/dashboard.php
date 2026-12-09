@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/app.php';
 
-require_role('siswa');
+require_role(['siswa']);
 
 $user        = current_user();
 $siswa       = get_siswa_by_user($pdo, (int) $user['id']);
@@ -63,6 +63,53 @@ require_once __DIR__ . '/../includes/header.php';
             <a href="<?= e(url($nextAction[1])) ?>" class="btn btn-primary btn-sm px-3"><?= e($nextAction[2]) ?> <i class="bi bi-arrow-right"></i></a>
         </div>
     <?php endif; ?>
+
+    <!-- Kartu profil dengan pas foto 3x4 -->
+    <div class="card card-soft profil-card mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex flex-column flex-sm-row align-items-center align-items-sm-start gap-4">
+                <div class="profil-foto text-center">
+                    <?php if ($siswa && foto_exists($siswa['foto'] ?? null)): ?>
+                        <a href="#" data-preview="<?= e(foto_url($siswa['foto'])) ?>" data-preview-type="image"
+                           data-preview-title="<?= e('Pas Foto - ' . $siswa['nama_lengkap']) ?>" title="Perbesar foto">
+                            <?= foto_html($siswa['foto'], (string) $siswa['nama_lengkap'], 105, 140) ?>
+                        </a>
+                    <?php else: ?>
+                        <?= foto_html(null, (string) $user['nama'], 105, 140) ?>
+                    <?php endif; ?>
+                </div>
+                <div class="flex-grow-1 w-100">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                        <div>
+                            <h5 class="fw-bold mb-0"><?= e($siswa['nama_lengkap'] ?? $user['nama']) ?></h5>
+                            <small class="text-muted"><?= e($user['email']) ?></small>
+                        </div>
+                        <a href="<?= e(url('siswa/biodata.php')) ?>" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-pencil me-1"></i><?= $siswa ? 'Edit Biodata & Foto' : 'Isi Biodata' ?>
+                        </a>
+                    </div>
+                    <?php if ($siswa): ?>
+                        <div class="row g-2 small">
+                            <div class="col-sm-6"><span class="text-muted">NISN:</span> <span class="font-monospace fw-semibold"><?= e($siswa['nisn']) ?></span></div>
+                            <div class="col-sm-6"><span class="text-muted">Jenis Kelamin:</span> <span class="fw-semibold"><?= e($siswa['jenis_kelamin']) ?></span></div>
+                            <div class="col-sm-6"><span class="text-muted">TTL:</span> <span class="fw-semibold"><?= e($siswa['tempat_lahir']) ?>, <?= e(format_tanggal($siswa['tanggal_lahir'])) ?></span></div>
+                            <div class="col-sm-6"><span class="text-muted">Asal Sekolah:</span> <span class="fw-semibold"><?= e($siswa['asal_sekolah']) ?></span></div>
+                            <div class="col-sm-6"><span class="text-muted">No. HP:</span> <span class="fw-semibold"><?= e($siswa['no_hp']) ?></span></div>
+                            <div class="col-sm-6"><span class="text-muted">Jurusan:</span> <span class="fw-semibold"><?= $pendaftaran ? e($pendaftaran['nama_jurusan']) : '-' ?></span></div>
+                        </div>
+                        <?php if (!foto_exists($siswa['foto'] ?? null)): ?>
+                            <div class="alert alert-warning small py-2 mt-3 mb-0">
+                                <i class="bi bi-camera me-1"></i>Anda belum mengunggah pas foto 3x4.
+                                <a href="<?= e(url('siswa/biodata.php')) ?>" class="alert-link">Unggah sekarang</a>.
+                            </div>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        <p class="text-muted small mb-0">Biodata belum diisi. Lengkapi biodata dan unggah pas foto 3x4 Anda.</p>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Progres -->
     <div class="card card-soft mb-4">

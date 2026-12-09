@@ -2,7 +2,8 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/app.php';
 
-require_role('admin');
+// Admin & verifikator dapat memeriksa berkas seluruh pendaftar
+require_role(['admin', 'verifikator']);
 
 $q             = get_str('q');
 $filterJurusan = (int) ($_GET['jurusan'] ?? 0);
@@ -154,7 +155,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     <span class="badge <?= $lengkap ? 'text-bg-success' : 'text-bg-warning' ?>"><?= (int) $r['jumlah_berkas'] ?>/<?= $totalJenis ?></span>
                                 </td>
                                 <td class="text-center"><?= status_badge($r['status_verifikasi']) ?></td>
-                                <td class="text-end"><a href="<?= e(url('admin/verifikasi.php?id=' . (int) $r['id'])) ?>" class="btn btn-sm btn-primary text-nowrap"><i class="bi bi-patch-check"></i> Verifikasi</a></td>
+                                <td class="text-end"><a href="<?= e(url('staf/pendaftar_detail.php?id=' . (int) $r['id'])) ?>" class="btn btn-sm btn-primary text-nowrap"><i class="bi bi-patch-check"></i> Verifikasi</a></td>
                             </tr>
                         <?php endforeach; ?>
                         <?php if (empty($rows)): ?>

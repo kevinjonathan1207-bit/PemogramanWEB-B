@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/app.php';
 
-require_role('siswa');
+require_role(['siswa']);
 
 $user        = current_user();
 $siswa       = get_siswa_by_user($pdo, (int) $user['id']);

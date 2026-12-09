@@ -23,7 +23,7 @@ $bodyClass = $bodyClass ?? '';
 </head>
 <body class="d-flex flex-column min-vh-100 <?= e($bodyClass) ?>">
 
-<nav class="navbar navbar-expand-lg navbar-dark navbar-ppdb sticky-top">
+<nav class="navbar navbar-expand-xl navbar-dark navbar-ppdb sticky-top">
     <div class="container">
         <a class="navbar-brand d-flex align-items-center gap-2" href="<?= e(url('index.php')) ?>">
             <span class="brand-logo"><i class="bi bi-mortarboard-fill"></i></span>
@@ -38,29 +38,72 @@ $bodyClass = $bodyClass ?? '';
         </button>
 
         <div class="collapse navbar-collapse" id="mainNav">
-            <ul class="navbar-nav me-auto ms-lg-4 mb-2 mb-lg-0">
+            <ul class="navbar-nav me-auto ms-xl-4 mb-2 mb-xl-0">
+                <?php
+                $role = $authUser['role'] ?? null;
+
+                /** Cetak satu item menu. */
+                $menuItem = static function (string $path, string $icon, string $label): string {
+                    return '<li class="nav-item"><a class="nav-link ' . nav_active($path) . '" href="' . e(url($path)) . '">'
+                        . '<i class="bi ' . e($icon) . ' me-1"></i>' . e($label) . '</a></li>';
+                };
+
+                /** Cetak dropdown berisi beberapa menu; aktif bila salah satu anaknya aktif. */
+                $menuDropdown = static function (string $icon, string $label, array $items): string {
+                    $active = '';
+                    $html   = '';
+                    foreach ($items as [$path, $itemIcon, $itemLabel]) {
+                        $isActive = nav_active($path);
+                        if ($isActive !== '') {
+                            $active = 'active';
+                        }
+                        $html .= '<li><a class="dropdown-item ' . $isActive . '" href="' . e(url($path)) . '">'
+                            . '<i class="bi ' . e($itemIcon) . ' me-2"></i>' . e($itemLabel) . '</a></li>';
+                    }
+                    return '<li class="nav-item dropdown"><a class="nav-link dropdown-toggle ' . $active . '" href="#" role="button" '
+                        . 'data-bs-toggle="dropdown" aria-expanded="false"><i class="bi ' . e($icon) . ' me-1"></i>' . e($label) . '</a>'
+                        . '<ul class="dropdown-menu shadow-sm border-0">' . $html . '</ul></li>';
+                };
+                ?>
                 <?php if ($authUser === null): ?>
                     <li class="nav-item"><a class="nav-link" href="<?= e(url('index.php')) ?>#info">Informasi</a></li>
                     <li class="nav-item"><a class="nav-link" href="<?= e(url('index.php')) ?>#jurusan">Jurusan</a></li>
                     <li class="nav-item"><a class="nav-link" href="<?= e(url('index.php')) ?>#alur">Alur Pendaftaran</a></li>
-                <?php elseif ($authUser['role'] === 'admin'): ?>
-                    <li class="nav-item"><a class="nav-link <?= nav_active('admin/dashboard.php') ?>" href="<?= e(url('admin/dashboard.php')) ?>"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
-                    <li class="nav-item"><a class="nav-link <?= nav_active('admin/jurusan.php') ?>" href="<?= e(url('admin/jurusan.php')) ?>"><i class="bi bi-diagram-3 me-1"></i>Jurusan</a></li>
-                    <li class="nav-item"><a class="nav-link <?= nav_active('admin/siswa.php') ?>" href="<?= e(url('admin/siswa.php')) ?>"><i class="bi bi-people me-1"></i>Siswa</a></li>
-                    <li class="nav-item"><a class="nav-link <?= nav_active('admin/verifikasi.php') ?>" href="<?= e(url('admin/verifikasi.php')) ?>"><i class="bi bi-patch-check me-1"></i>Verifikasi</a></li>
-                    <li class="nav-item"><a class="nav-link <?= nav_active('admin/berkas.php') ?>" href="<?= e(url('admin/berkas.php')) ?>"><i class="bi bi-folder2-open me-1"></i>Berkas</a></li>
-                    <li class="nav-item"><a class="nav-link <?= nav_active('admin/seleksi.php') ?>" href="<?= e(url('admin/seleksi.php')) ?>"><i class="bi bi-trophy me-1"></i>Seleksi</a></li>
-                    <li class="nav-item"><a class="nav-link <?= nav_active('admin/laporan.php') ?>" href="<?= e(url('admin/laporan.php')) ?>"><i class="bi bi-file-earmark-bar-graph me-1"></i>Laporan</a></li>
+                <?php elseif ($role === 'admin'): ?>
+                    <?= $menuItem('admin/dashboard.php', 'bi-speedometer2', 'Dashboard') ?>
+                    <?= $menuItem('admin/jurusan.php', 'bi-diagram-3', 'Jurusan') ?>
+                    <?= $menuItem('admin/siswa.php', 'bi-people', 'Data Siswa') ?>
+                    <?= $menuDropdown('bi-clipboard-check', 'Pendaftaran', [
+                        ['staf/pendaftar.php', 'bi-person-lines-fill', 'Data Pendaftar'],
+                        ['admin/verifikasi.php', 'bi-patch-check', 'Verifikasi'],
+                        ['admin/berkas.php', 'bi-folder2-open', 'Berkas'],
+                        ['admin/seleksi.php', 'bi-trophy', 'Seleksi'],
+                    ]) ?>
+                    <?= $menuDropdown('bi-file-earmark-bar-graph', 'Laporan', [
+                        ['admin/laporan.php', 'bi-table', 'Laporan Rekap & CSV'],
+                        ['admin/laporan_pdf.php', 'bi-file-earmark-pdf', 'Laporan PDF'],
+                    ]) ?>
+                    <?= $menuDropdown('bi-shield-lock', 'Pengguna', [
+                        ['admin/users.php', 'bi-person-gear', 'Pengguna'],
+                        ['admin/logs.php', 'bi-journal-text', 'Log Aktivitas'],
+                    ]) ?>
+                <?php elseif ($role === 'panitia'): ?>
+                    <?= $menuItem('staf/pendaftar.php', 'bi-person-lines-fill', 'Data Pendaftar') ?>
+                    <?= $menuItem('admin/laporan.php', 'bi-file-earmark-bar-graph', 'Laporan') ?>
+                    <?= $menuItem('admin/laporan_pdf.php', 'bi-file-earmark-pdf', 'Laporan PDF') ?>
+                <?php elseif ($role === 'verifikator'): ?>
+                    <?= $menuItem('staf/pendaftar.php', 'bi-person-lines-fill', 'Data Pendaftar') ?>
+                    <?= $menuItem('admin/berkas.php', 'bi-folder2-open', 'Berkas') ?>
                 <?php else: ?>
-                    <li class="nav-item"><a class="nav-link <?= nav_active('siswa/dashboard.php') ?>" href="<?= e(url('siswa/dashboard.php')) ?>"><i class="bi bi-house-door me-1"></i>Dashboard</a></li>
-                    <li class="nav-item"><a class="nav-link <?= nav_active('siswa/biodata.php') ?>" href="<?= e(url('siswa/biodata.php')) ?>"><i class="bi bi-person-vcard me-1"></i>Biodata</a></li>
-                    <li class="nav-item"><a class="nav-link <?= nav_active('siswa/pendaftaran.php') ?>" href="<?= e(url('siswa/pendaftaran.php')) ?>"><i class="bi bi-pencil-square me-1"></i>Pendaftaran</a></li>
-                    <li class="nav-item"><a class="nav-link <?= nav_active('siswa/upload_berkas.php') ?>" href="<?= e(url('siswa/upload_berkas.php')) ?>"><i class="bi bi-cloud-arrow-up me-1"></i>Upload Berkas</a></li>
-                    <li class="nav-item"><a class="nav-link <?= nav_active('siswa/status.php') ?>" href="<?= e(url('siswa/status.php')) ?>"><i class="bi bi-megaphone me-1"></i>Status</a></li>
+                    <?= $menuItem('siswa/dashboard.php', 'bi-house-door', 'Dashboard') ?>
+                    <?= $menuItem('siswa/biodata.php', 'bi-person-vcard', 'Biodata') ?>
+                    <?= $menuItem('siswa/pendaftaran.php', 'bi-pencil-square', 'Pendaftaran') ?>
+                    <?= $menuItem('siswa/upload_berkas.php', 'bi-cloud-arrow-up', 'Upload Berkas') ?>
+                    <?= $menuItem('siswa/status.php', 'bi-megaphone', 'Status') ?>
                 <?php endif; ?>
             </ul>
 
-            <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
+            <ul class="navbar-nav ms-auto align-items-xl-center gap-xl-2">
                 <?php if ($authUser === null): ?>
                     <li class="nav-item"><a class="nav-link <?= nav_active('auth/login.php') ?>" href="<?= e(url('auth/login.php')) ?>"><i class="bi bi-box-arrow-in-right me-1"></i>Login</a></li>
                     <li class="nav-item"><a class="btn btn-light btn-sm fw-semibold px-3" href="<?= e(url('auth/register.php')) ?>">Daftar Akun</a></li>
@@ -69,16 +112,16 @@ $bodyClass = $bodyClass ?? '';
                         <a class="nav-link dropdown-toggle d-flex align-items-center gap-2" href="#" role="button"
                            data-bs-toggle="dropdown" aria-expanded="false">
                             <span class="avatar-circle"><?= e(mb_strtoupper(mb_substr((string) $authUser['nama'], 0, 1))) ?></span>
-                            <span class="d-lg-none d-xl-inline"><?= e($authUser['nama']) ?></span>
+                            <span class="d-xl-none d-xxl-inline"><?= e($authUser['nama']) ?></span>
                         </a>
                         <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
                             <li class="px-3 py-2">
                                 <div class="fw-semibold"><?= e($authUser['nama']) ?></div>
                                 <small class="text-muted"><?= e($authUser['email']) ?></small><br>
-                                <span class="badge text-bg-primary mt-1 text-capitalize"><?= e($authUser['role']) ?></span>
+                                <span class="mt-1 d-inline-block"><?= role_badge($authUser['role']) ?></span>
                             </li>
                             <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="<?= e(url(dashboard_path((string) $authUser['role']))) ?>"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a></li>
+                            <li><a class="dropdown-item" href="<?= e(url(halaman_awal((string) $authUser['role']))) ?>"><i class="bi bi-house-door me-2"></i>Halaman Awal</a></li>
                             <li>
                                 <form action="<?= e(url('auth/logout.php')) ?>" method="post" class="m-0">
                                     <?= csrf_field() ?>

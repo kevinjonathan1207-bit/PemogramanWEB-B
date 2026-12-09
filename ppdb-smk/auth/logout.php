@@ -4,7 +4,12 @@ require_once __DIR__ . '/../config/app.php';
 
 // Logout hanya melalui POST + CSRF agar tidak bisa dipicu dari tautan pihak lain.
 if (!is_post() || !validate_csrf($_POST['csrf_token'] ?? null)) {
-    redirect(is_logged_in() ? dashboard_path((string) current_user()['role']) : 'index.php');
+    redirect(is_logged_in() ? halaman_awal((string) current_user()['role']) : 'index.php');
+}
+
+$userLogout = current_user();
+if ($userLogout !== null) {
+    catat_log($pdo, (int) $userLogout['id'], 'Logout', 'Logout dari aplikasi.');
 }
 
 $_SESSION = [];

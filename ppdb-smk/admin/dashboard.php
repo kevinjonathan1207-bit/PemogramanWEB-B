@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/app.php';
 
-require_role('admin');
+require_role(['admin']);
 
 $stats = $pdo->query(
     "SELECT

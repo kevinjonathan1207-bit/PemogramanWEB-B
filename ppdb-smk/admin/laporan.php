@@ -2,7 +2,8 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/app.php';
 
-require_role('admin');
+// Admin & panitia (panitia hanya membaca dan mengekspor laporan)
+require_role(['admin', 'panitia']);
 
 // ------------------------------------------------------------
 // Filter
@@ -49,6 +50,8 @@ $rows = $stmt->fetchAll();
 // Export CSV (harus sebelum output HTML apa pun)
 // ------------------------------------------------------------
 if (get_str('export') === 'csv') {
+    catat_log($pdo, current_user_id(), 'Ekspor CSV', 'Mengekspor laporan pendaftaran (' . count($rows) . ' data).');
+
     $filename = 'laporan-ppdb-' . date('Ymd-His') . '.csv';
 
     header('Content-Type: text/csv; charset=UTF-8');
@@ -154,6 +157,9 @@ require_once __DIR__ . '/../includes/header.php';
             <p class="text-muted mb-0">Filter data pendaftaran lalu unduh dalam format CSV (bisa dibuka di Excel).</p>
         </div>
         <div class="d-flex gap-2 no-print">
+            <a href="<?= e(url('admin/laporan_pdf.php')) ?>" class="btn btn-danger"><i class="bi bi-file-earmark-pdf me-1"></i>Laporan PDF</a>
+            <a href="<?= e(url('admin/pdf_pendaftar.php?' . http_build_query(['jurusan_id' => $filterJurusan, 'status' => $filterHasil === 'Diterima' ? 'Lulus' : ($filterHasil === 'Ditolak' ? 'Tidak Lulus' : ($filterStatus ?: 'semua'))]))) ?>"
+               target="_blank" rel="noopener" class="btn btn-outline-danger" title="Cetak PDF sesuai filter jurusan & status yang aktif"><i class="bi bi-printer me-1"></i>PDF Filter Ini</a>
             <a href="<?= e(url('admin/laporan.php?' . $exportQuery)) ?>" class="btn btn-success"><i class="bi bi-filetype-csv me-1"></i>Export CSV</a>
             <button type="button" class="btn btn-outline-secondary" onclick="window.print()"><i class="bi bi-printer me-1"></i>Cetak</button>
         </div>

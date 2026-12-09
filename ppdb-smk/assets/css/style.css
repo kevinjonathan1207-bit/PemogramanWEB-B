@@ -468,6 +468,111 @@ a:hover > .stat-card { transform: translateY(-3px); }
 }
 .berkas-table td, .berkas-table th { vertical-align: middle; }
 
+/* ---------------- Pas foto 3x4 (Pertemuan 12) ---------------- */
+.pas-foto {
+    display: inline-block;
+    object-fit: cover;
+    object-position: center top;
+    border: 2px solid #fff;
+    border-radius: 6px;
+    box-shadow: 0 0 0 1px #cbd5e1, 0 2px 6px rgba(15, 23, 42, 0.12);
+    background: #f1f5f9;
+    vertical-align: middle;
+    flex-shrink: 0;
+}
+.pas-foto-placeholder {
+    display: inline-flex;
+    align-items: flex-end;
+    justify-content: center;
+    overflow: hidden;
+    color: #94a3b8;
+    background: linear-gradient(180deg, #e2e8f0 0%, #f1f5f9 100%);
+    line-height: 1;
+}
+.pas-foto-placeholder .bi { margin-bottom: -0.12em; }
+.foto-preview-wrap { position: relative; display: inline-block; }
+.foto-preview-wrap .foto-new-badge {
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+    white-space: nowrap;
+}
+.foto-col { width: 64px; }
+.profil-card .profil-foto .pas-foto { border-width: 3px; }
+.detail-foto { text-align: center; }
+.detail-foto small { display: block; margin-top: 0.4rem; }
+
+/* ---------------- Pertemuan 13: pengguna, RBAC, staf ---------------- */
+.role-option {
+    display: block;
+    border: 2px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 0.75rem 0.9rem;
+    cursor: pointer;
+    background: #fff;
+    transition: all 0.15s ease;
+}
+.role-option:hover { border-color: #93c5fd; }
+.role-option .check-mark { color: #cbd5e1; }
+.btn-check:checked + .role-option {
+    border-color: var(--ppdb-primary);
+    background: #eff6ff;
+    box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.12);
+}
+.btn-check:checked + .role-option .check-mark { color: var(--ppdb-primary); }
+
+.stat-card-active { box-shadow: 0 0 0 2px var(--ppdb-primary), var(--ppdb-shadow); }
+
+.error-card { overflow: hidden; }
+.error-code {
+    font-size: 4.5rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.05em;
+    background: linear-gradient(135deg, #dc2626, #f59e0b);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+.error-icon {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: #fee2e2;
+    color: #dc2626;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+}
+.error-info {
+    background: #f8fafc;
+    border-radius: 12px;
+    padding: 0.8rem 1rem;
+}
+
+.pagination .page-link { border-radius: 8px !important; margin: 0 2px; }
+.navbar-ppdb .dropdown-menu .dropdown-item.active,
+.navbar-ppdb .dropdown-menu .dropdown-item:active { background: var(--ppdb-primary); color: #fff; }
+
+/* ---------------- Pertemuan 14: Laporan PDF ---------------- */
+.pdf-card { border-top: 4px solid #dc2626 !important; }
+.pdf-icon {
+    width: 54px;
+    height: 54px;
+    min-width: 54px;
+    border-radius: 14px;
+    background: #fee2e2;
+    color: #dc2626;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+}
+.pdf-icon-alt { background: #dbeafe; color: var(--ppdb-primary); }
+.col-lg-6:nth-child(2) .pdf-card { border-top-color: var(--ppdb-primary) !important; }
+
 /* Preview modal */
 #previewModalBody img { max-width: 100%; max-height: 75vh; border-radius: 8px; }
 #previewModalBody iframe { width: 100%; height: 75vh; border: 0; border-radius: 8px; background: #fff; }

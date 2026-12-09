@@ -22,7 +22,7 @@ require_once __DIR__ . '/includes/header.php';
                 <p class="lead text-white-75 mb-4">Daftar dari rumah, unggah berkas secara digital, dan pantau hasil seleksi secara real-time. Cepat, transparan, dan tanpa antre.</p>
                 <div class="d-flex flex-wrap gap-2">
                     <?php if (is_logged_in()): ?>
-                        <a href="<?= e(url(dashboard_path((string) current_user()['role']))) ?>" class="btn btn-warning btn-lg fw-semibold px-4">
+                        <a href="<?= e(url(halaman_awal((string) current_user()['role']))) ?>" class="btn btn-warning btn-lg fw-semibold px-4">
                             <i class="bi bi-speedometer2 me-1"></i>Buka Dashboard
                         </a>
                     <?php else: ?>

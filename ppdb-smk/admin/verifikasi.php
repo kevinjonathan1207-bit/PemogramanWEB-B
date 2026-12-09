@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/app.php';
 
-require_role('admin');
+require_role(['admin']);
 
 $admin = current_user();
 
@@ -15,75 +15,9 @@ if (is_post()) {
 
     verify_csrf_or_fail($backUrl);
 
-    $statusBaru = post_str('status_verifikasi');
-    $catatan    = post_str('catatan');
-
-    if (!in_array($statusBaru, STATUS_VERIFIKASI, true)) {
-        set_flash('danger', 'Status verifikasi tidak valid.');
-        redirect($backUrl);
-    }
-    if (mb_strlen($catatan) > 1000) {
-        set_flash('danger', 'Catatan maksimal 1000 karakter.');
-        redirect($backUrl);
-    }
-    if ($statusBaru === 'Ditolak' && $catatan === '') {
-        set_flash('danger', 'Catatan wajib diisi saat menolak verifikasi agar siswa tahu apa yang harus diperbaiki.');
-        redirect($backUrl);
-    }
-
-    try {
-        $pdo->beginTransaction();
-
-        $stmt = $pdo->prepare('SELECT * FROM pendaftaran WHERE id = ? FOR UPDATE');
-        $stmt->execute([$pendaftaranId]);
-        $p = $stmt->fetch();
-
-        if (!$p) {
-            $pdo->rollBack();
-            set_flash('danger', 'Data pendaftaran tidak ditemukan.');
-            redirect('admin/verifikasi.php');
-        }
-
-        if ($statusBaru === 'Diverifikasi') {
-            $stmt = $pdo->prepare('SELECT COUNT(DISTINCT jenis_berkas) FROM berkas WHERE pendaftaran_id = ?');
-            $stmt->execute([$pendaftaranId]);
-            if ((int) $stmt->fetchColumn() < count(JENIS_BERKAS)) {
-                $pdo->rollBack();
-                set_flash('warning', 'Tidak dapat memverifikasi: berkas persyaratan belum lengkap (' . count(JENIS_BERKAS) . ' berkas wajib).');
-                redirect($backUrl);
-            }
-        }
-
-        if ($statusBaru === $p['status_verifikasi'] && $catatan === (string) $p['catatan_admin']) {
-            $pdo->rollBack();
-            set_flash('info', 'Tidak ada perubahan yang disimpan.');
-            redirect($backUrl);
-        }
-
-        // Jika status keluar dari "Diverifikasi", hasil seleksi direset agar kuota tetap konsisten
-        $hasilBaru  = $p['hasil_seleksi'];
-        $resetHasil = $statusBaru !== 'Diverifikasi' && $p['hasil_seleksi'] !== 'Belum Ditentukan';
-        if ($resetHasil) {
-            $hasilBaru = 'Belum Ditentukan';
-        }
-
-        $stmt = $pdo->prepare('UPDATE pendaftaran SET status_verifikasi = ?, hasil_seleksi = ?, catatan_admin = ? WHERE id = ?');
-        $stmt->execute([$statusBaru, $hasilBaru, $catatan !== '' ? $catatan : null, $pendaftaranId]);
-
-        $keterangan = $catatan !== '' ? $catatan : 'Status verifikasi diubah dari ' . $p['status_verifikasi'] . ' menjadi ' . $statusBaru . '.';
-        if ($resetHasil) {
-            $keterangan .= ' (Hasil seleksi sebelumnya "' . $p['hasil_seleksi'] . '" direset menjadi Belum Ditentukan.)';
-        }
-        add_riwayat($pdo, $pendaftaranId, 'Verifikasi: ' . $statusBaru, $keterangan, (string) $admin['nama']);
-
-        $pdo->commit();
-        set_flash('success', 'Status verifikasi ' . $p['no_pendaftaran'] . ' berhasil diubah menjadi ' . $statusBaru . '.');
-    } catch (PDOException $ex) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        set_flash('danger', 'Gagal menyimpan perubahan status verifikasi.');
-    }
+    // Logika bersama (validasi, transaksi, riwayat_status, activity_logs) ada di config/app.php
+    [$tipe, $pesan] = ubah_status_verifikasi($pdo, $pendaftaranId, post_str('status_verifikasi'), post_str('catatan'), $admin);
+    set_flash($tipe, $pesan);
 
     redirect($backUrl);
 }
@@ -96,7 +30,7 @@ $detail   = null;
 
 if ($detailId > 0) {
     $stmt = $pdo->prepare(
-        'SELECT p.*, s.nisn, s.nama_lengkap, s.jenis_kelamin, s.tempat_lahir, s.tanggal_lahir, s.alamat, s.asal_sekolah, s.no_hp,
+        'SELECT p.*, s.nisn, s.nama_lengkap, s.jenis_kelamin, s.tempat_lahir, s.tanggal_lahir, s.alamat, s.asal_sekolah, s.no_hp, s.foto,
                 u.email, u.id AS user_id, j.kode AS kode_jurusan, j.nama_jurusan
          FROM pendaftaran p
          JOIN siswa s ON s.id = p.siswa_id
@@ -174,17 +108,33 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="card card-soft mb-4">
                 <div class="card-header bg-transparent border-0 pt-4 px-4"><h6 class="fw-bold mb-0"><i class="bi bi-person-vcard me-2 text-primary"></i>Biodata Pendaftar</h6></div>
                 <div class="card-body px-4 pb-4">
-                    <table class="table table-sm detail-table mb-0">
-                        <tr><th>NISN</th><td class="font-monospace"><?= e($detail['nisn']) ?></td></tr>
-                        <tr><th>Nama Lengkap</th><td><?= e($detail['nama_lengkap']) ?></td></tr>
-                        <tr><th>Jenis Kelamin</th><td><?= e($detail['jenis_kelamin']) ?></td></tr>
-                        <tr><th>Tempat, Tgl Lahir</th><td><?= e($detail['tempat_lahir']) ?>, <?= e(format_tanggal($detail['tanggal_lahir'])) ?></td></tr>
-                        <tr><th>Alamat</th><td><?= nl2br(e($detail['alamat'])) ?></td></tr>
-                        <tr><th>Asal Sekolah</th><td><?= e($detail['asal_sekolah']) ?></td></tr>
-                        <tr><th>No. HP</th><td><?= e($detail['no_hp']) ?></td></tr>
-                        <tr><th>Email</th><td><?= e($detail['email']) ?></td></tr>
-                        <tr><th>Tanggal Daftar</th><td><?= e(format_tanggal($detail['tanggal_daftar'], true)) ?></td></tr>
-                    </table>
+                    <div class="d-flex flex-column flex-sm-row gap-4">
+                        <div class="detail-foto">
+                            <?php if (foto_exists($detail['foto'])): ?>
+                                <a href="#" data-preview="<?= e(foto_url($detail['foto'])) ?>" data-preview-type="image"
+                                   data-preview-title="<?= e('Pas Foto - ' . $detail['nama_lengkap']) ?>" title="Perbesar foto">
+                                    <?= foto_html($detail['foto'], (string) $detail['nama_lengkap'], 120, 160) ?>
+                                </a>
+                                <small class="text-muted">Pas Foto 3x4</small>
+                            <?php else: ?>
+                                <?= foto_html(null, (string) $detail['nama_lengkap'], 120, 160) ?>
+                                <small class="text-danger">Belum ada pas foto</small>
+                            <?php endif; ?>
+                        </div>
+                        <div class="flex-grow-1">
+                            <table class="table table-sm detail-table mb-0">
+                                <tr><th>NISN</th><td class="font-monospace"><?= e($detail['nisn']) ?></td></tr>
+                                <tr><th>Nama Lengkap</th><td><?= e($detail['nama_lengkap']) ?></td></tr>
+                                <tr><th>Jenis Kelamin</th><td><?= e($detail['jenis_kelamin']) ?></td></tr>
+                                <tr><th>Tempat, Tgl Lahir</th><td><?= e($detail['tempat_lahir']) ?>, <?= e(format_tanggal($detail['tanggal_lahir'])) ?></td></tr>
+                                <tr><th>Alamat</th><td><?= nl2br(e($detail['alamat'])) ?></td></tr>
+                                <tr><th>Asal Sekolah</th><td><?= e($detail['asal_sekolah']) ?></td></tr>
+                                <tr><th>No. HP</th><td><?= e($detail['no_hp']) ?></td></tr>
+                                <tr><th>Email</th><td><?= e($detail['email']) ?></td></tr>
+                                <tr><th>Tanggal Daftar</th><td><?= e(format_tanggal($detail['tanggal_daftar'], true)) ?></td></tr>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </div>
 

@@ -50,6 +50,7 @@ if (is_post()) {
         try {
             $stmt = $pdo->prepare("INSERT INTO users (nama, email, password, role, created_at) VALUES (?, ?, ?, 'siswa', NOW())");
             $stmt->execute([$nama, $email, password_hash($password, PASSWORD_DEFAULT)]);
+            catat_log($pdo, (int) $pdo->lastInsertId(), 'Registrasi Akun', 'Registrasi akun calon siswa ' . $email . '.');
             set_flash('success', 'Registrasi berhasil! Silakan login menggunakan email dan password Anda.');
             redirect('auth/login.php');
         } catch (PDOException $ex) {

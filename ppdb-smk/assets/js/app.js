@@ -4,6 +4,7 @@
  * - Validasi ukuran & ekstensi file di sisi klien
  * - Preview berkas (gambar/PDF) di modal
  * - Tombol tampilkan/sembunyikan password
+ * - Pratinjau langsung pas foto 3x4 sebelum diunggah (form biodata)
  */
 (function () {
     'use strict';
@@ -107,6 +108,10 @@
             if (form) {
                 form.addEventListener('submit', function (event) {
                     if (!input.files || input.files.length === 0) {
+                        // File opsional (mis. pas foto di form biodata): biarkan form terkirim
+                        if (!input.required) {
+                            return;
+                        }
                         event.preventDefault();
                         input.classList.add('is-invalid');
                         var errorBox = form.querySelector('.file-error');
@@ -121,11 +126,52 @@
                     }
                     var btn = form.querySelector('[type="submit"]');
                     if (btn) {
-                        btn.disabled = true;
+                        window.setTimeout(function () { btn.disabled = true; }, 0);
                         btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Mengunggah...';
                     }
                 });
             }
+        });
+
+        // ------------------------------------------------------------
+        // 2b. Pratinjau pas foto sebelum diunggah
+        //     <input type="file" data-foto-preview="#wadahPreview">
+        // ------------------------------------------------------------
+        document.querySelectorAll('input[type="file"][data-foto-preview]').forEach(function (input) {
+            var wrap = document.querySelector(input.getAttribute('data-foto-preview'));
+            if (!wrap) {
+                return;
+            }
+            var originalHtml = wrap.innerHTML;
+            var objectUrl = null;
+
+            input.addEventListener('change', function () {
+                if (objectUrl) {
+                    URL.revokeObjectURL(objectUrl);
+                    objectUrl = null;
+                }
+                // Jika file ditolak validasi (input dikosongkan), kembalikan foto semula
+                if (!input.files || input.files.length === 0 || !/^image\/(jpeg|png)$/.test(input.files[0].type)) {
+                    wrap.innerHTML = originalHtml;
+                    return;
+                }
+                objectUrl = URL.createObjectURL(input.files[0]);
+                var img = document.createElement('img');
+                img.src = objectUrl;
+                img.alt = 'Pratinjau pas foto baru';
+                img.width = 150;
+                img.height = 200;
+                img.className = 'pas-foto foto-preview';
+                img.style.width = '150px';
+                img.style.height = '200px';
+                wrap.innerHTML = '';
+                wrap.appendChild(img);
+
+                var badge = document.createElement('span');
+                badge.className = 'badge text-bg-warning foto-new-badge';
+                badge.textContent = 'Belum disimpan';
+                wrap.appendChild(badge);
+            });
         });
 
         // ------------------------------------------------------------

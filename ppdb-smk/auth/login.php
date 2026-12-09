@@ -35,17 +35,20 @@ if (is_post()) {
             }
 
             session_regenerate_id(true);
-            unset($_SESSION['login_attempts'], $_SESSION['login_lock_until']);
-            $_SESSION['user'] = [
-                'id'    => (int) $user['id'],
-                'nama'  => $user['nama'],
-                'email' => $user['email'],
-                'role'  => $user['role'],
-            ];
+            unset($_SESSION['login_attempts'], $_SESSION['login_lock_until'], $_SESSION['user']);
+            // Session hanya menyimpan user_id; nama & role selalu dibaca ulang dari database (lihat current_user())
+            $_SESSION['user_id']    = (int) $user['id'];
             $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
+            catat_log($pdo, (int) $user['id'], 'Login', 'Login berhasil sebagai ' . role_label($user['role']) . '.');
+
             set_flash('success', 'Selamat datang, ' . $user['nama'] . '!');
-            redirect(dashboard_path($user['role']));
+            redirect(halaman_awal($user['role']));
+        }
+
+        // Catat login gagal hanya untuk akun yang terdaftar (email tak dikenal tidak dicatat)
+        if ($user) {
+            catat_log($pdo, (int) $user['id'], 'Login Gagal', 'Percobaan login dengan password salah.');
         }
 
         $attempts++;
@@ -111,6 +114,8 @@ require_once __DIR__ . '/../includes/header.php';
                     <div class="demo-box small">
                         <div class="fw-semibold mb-1"><i class="bi bi-info-circle me-1"></i>Akun demo (password: <code>password123</code>)</div>
                         <div>Admin: <code>admin@smknusantara.sch.id</code></div>
+                        <div>Panitia: <code>panitia@smknusantara.sch.id</code></div>
+                        <div>Verifikator: <code>verifikator@smknusantara.sch.id</code></div>
                         <div>Siswa: <code>budi@siswa.com</code> / <code>siti@siswa.com</code></div>
                     </div>
                 </div>

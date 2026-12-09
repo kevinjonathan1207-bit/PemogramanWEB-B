@@ -22,6 +22,34 @@ if (session_status() === PHP_SESSION_NONE) {
 date_default_timezone_set('Asia/Jakarta');
 
 // ---------------------------------------------------------------------
+// Penanganan error database yang tidak tertangkap (tampilkan pesan ramah)
+// ---------------------------------------------------------------------
+set_exception_handler(static function (Throwable $ex): void {
+    if (!headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: text/html; charset=UTF-8');
+    }
+    $pesan = 'Terjadi kesalahan pada aplikasi. Silakan coba lagi atau hubungi panitia.';
+    if ($ex instanceof PDOException && str_contains($ex->getMessage(), 'Unknown column') && str_contains($ex->getMessage(), 'foto')) {
+        $pesan = 'Kolom <code>foto</code> belum ada di tabel <code>siswa</code>. Jalankan file <code>migration_p12_foto.sql</code> '
+            . '(atau perintah <code>ALTER TABLE siswa ADD COLUMN foto VARCHAR(200) NULL AFTER no_hp;</code>) di phpMyAdmin, lalu muat ulang halaman ini.';
+    } elseif ($ex instanceof PDOException && str_contains($ex->getMessage(), 'Unknown column') && str_contains($ex->getMessage(), 'nilai_rata_rata')) {
+        $pesan = 'Kolom <code>nilai_rata_rata</code> belum ada di tabel <code>siswa</code>. Jalankan file <code>database/laporan_pdf.sql</code> '
+            . 'di phpMyAdmin, lalu muat ulang halaman ini.';
+    } elseif ($ex instanceof PDOException && (str_contains($ex->getMessage(), 'Unknown column') || str_contains($ex->getMessage(), "doesn't exist"))) {
+        $pesan = 'Struktur database belum sesuai versi aplikasi. Jalankan file migrasi di folder <code>database/</code> '
+            . '(atau import ulang <code>database.sql</code>) di phpMyAdmin, lalu muat ulang halaman ini.';
+    }
+    echo '<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Terjadi Kesalahan</title>'
+        . '<style>body{font-family:system-ui,sans-serif;background:#f4f6fb;padding:40px;color:#1f2937}'
+        . '.box{max-width:680px;margin:auto;background:#fff;border-radius:12px;padding:28px;border-left:6px solid #dc3545;box-shadow:0 10px 30px rgba(0,0,0,.06)}'
+        . 'code{background:#f1f5f9;padding:2px 6px;border-radius:4px}</style></head><body><div class="box">'
+        . '<h2>Terjadi kesalahan</h2><p>' . $pesan . '</p>'
+        . '<p><small>Detail: ' . htmlspecialchars($ex->getMessage(), ENT_QUOTES, 'UTF-8') . '</small></p>'
+        . '</div></body></html>';
+});
+
+// ---------------------------------------------------------------------
 // Konstanta aplikasi
 // ---------------------------------------------------------------------
 define('APP_NAME', 'PPDB SMK Nusantara');
@@ -31,6 +59,18 @@ define('ROOT_PATH', dirname(__DIR__));
 define('STORAGE_DIR', ROOT_PATH . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'berkas');
 define('STORAGE_REL', 'storage/berkas');
 define('MAX_UPLOAD_SIZE', 2 * 1024 * 1024); // 2 MB
+
+// Pas foto siswa (Pertemuan 12) disimpan di folder images/ pada root proyek
+define('FOTO_DIR', ROOT_PATH . DIRECTORY_SEPARATOR . 'images');
+define('FOTO_REL', 'images');
+define('MAX_FOTO_SIZE', 2 * 1024 * 1024); // 2 MB
+
+/** MIME type pas foto yang diizinkan => ekstensi file yang disimpan. */
+const ALLOWED_FOTO = [
+    'image/jpeg' => 'jpg',
+    'image/pjpeg' => 'jpg',
+    'image/png'  => 'png',
+];
 
 const JENIS_BERKAS = ['Kartu Keluarga', 'Akta Kelahiran', 'Rapor', 'Pas Foto'];
 
@@ -187,12 +227,117 @@ function verify_csrf_or_fail(string $redirectTo): void
 }
 
 // ---------------------------------------------------------------------
+// Role (Pertemuan 13: multi-role & RBAC)
+// ---------------------------------------------------------------------
+
+/** Daftar role yang tersedia => label tampilan. */
+const ROLES = [
+    'admin'       => 'Admin',
+    'panitia'     => 'Panitia',
+    'verifikator' => 'Verifikator',
+    'siswa'       => 'Siswa',
+];
+
+/** Role staf sekolah (bukan calon siswa). */
+const STAF_ROLES = ['admin', 'panitia', 'verifikator'];
+
+/** Role yang boleh mengubah status verifikasi pendaftar. */
+const VERIFIKASI_ROLES = ['admin', 'verifikator'];
+
+/** Label role yang mudah dibaca. */
+function role_label(?string $role): string
+{
+    return ROLES[$role ?? ''] ?? ucfirst((string) $role);
+}
+
+/** Badge Bootstrap untuk role. */
+function role_badge(?string $role): string
+{
+    $class = match ($role) {
+        'admin'       => 'text-bg-danger',
+        'panitia'     => 'text-bg-info',
+        'verifikator' => 'text-bg-warning',
+        'siswa'       => 'text-bg-primary',
+        default       => 'text-bg-secondary',
+    };
+    return '<span class="badge rounded-pill ' . $class . '">' . e(role_label($role)) . '</span>';
+}
+
+/**
+ * Halaman awal setelah login sesuai role.
+ * admin -> admin/dashboard.php, panitia & verifikator -> staf/pendaftar.php, siswa -> siswa/dashboard.php
+ */
+function halaman_awal(string $role): string
+{
+    return match ($role) {
+        'admin'                  => 'admin/dashboard.php',
+        'panitia', 'verifikator' => 'staf/pendaftar.php',
+        default                  => 'siswa/dashboard.php',
+    };
+}
+
+/** Alias lama (dipakai di beberapa halaman sebelumnya). */
+function dashboard_path(string $role): string
+{
+    return halaman_awal($role);
+}
+
+// ---------------------------------------------------------------------
 // Session & hak akses
 // ---------------------------------------------------------------------
-function current_user(): ?array
+
+/**
+ * Data pengguna yang sedang login, dibaca ULANG dari tabel users berdasarkan
+ * $_SESSION['user_id'] pada setiap request (hasil di-cache selama satu request).
+ * Dengan begitu perubahan role/nama oleh admin langsung berlaku tanpa logout.
+ */
+function current_user(bool $refresh = false): ?array
 {
-    $user = $_SESSION['user'] ?? null;
-    return is_array($user) ? $user : null;
+    static $loaded = false;
+    static $user   = null;
+
+    if ($loaded && !$refresh) {
+        return $user;
+    }
+    $loaded = true;
+    $user   = null;
+
+    // Kompatibilitas sesi lama (sebelum Pertemuan 13 sesi menyimpan array $_SESSION['user'])
+    if (!isset($_SESSION['user_id']) && isset($_SESSION['user']['id'])) {
+        $_SESSION['user_id'] = (int) $_SESSION['user']['id'];
+    }
+    unset($_SESSION['user']);
+
+    $userId = (int) ($_SESSION['user_id'] ?? 0);
+    if ($userId <= 0) {
+        return null;
+    }
+
+    $pdo = $GLOBALS['pdo'] ?? null;
+    if (!$pdo instanceof PDO) {
+        return null;
+    }
+
+    $stmt = $pdo->prepare('SELECT id, nama, email, role, created_at, updated_at FROM users WHERE id = ? LIMIT 1');
+    $stmt->execute([$userId]);
+    $row = $stmt->fetch();
+
+    if (!$row) {
+        // Akun sudah dihapus admin: akhiri sesi
+        unset($_SESSION['user_id']);
+        $GLOBALS['__akun_dihapus'] = true;
+        return null;
+    }
+
+    $row['id'] = (int) $row['id'];
+    $user      = $row;
+    return $user;
+}
+
+function current_user_id(): ?int
+{
+    $user = current_user();
+    return $user !== null ? (int) $user['id'] : null;
 }
 
 function is_logged_in(): bool
@@ -200,31 +345,43 @@ function is_logged_in(): bool
     return current_user() !== null;
 }
 
-function has_role(string $role): bool
+function has_role(string ...$roles): bool
 {
     $user = current_user();
-    return $user !== null && ($user['role'] ?? '') === $role;
-}
-
-function dashboard_path(string $role): string
-{
-    return $role === 'admin' ? 'admin/dashboard.php' : 'siswa/dashboard.php';
+    return $user !== null && in_array($user['role'], $roles, true);
 }
 
 function require_login(): void
 {
     if (!is_logged_in()) {
-        set_flash('warning', 'Silakan login terlebih dahulu untuk mengakses halaman tersebut.');
+        if (!empty($GLOBALS['__akun_dihapus'])) {
+            set_flash('warning', 'Akun Anda tidak ditemukan atau sudah dihapus. Silakan login kembali.');
+        } else {
+            set_flash('warning', 'Silakan login terlebih dahulu untuk mengakses halaman tersebut.');
+        }
         redirect('auth/login.php');
     }
 }
 
-function require_role(string $role): void
+/** Kirim HTTP 403 dan tampilkan halaman 403.php, lalu hentikan eksekusi. */
+function tampilkan_403(string $pesan = ''): void
+{
+    http_response_code(403);
+    $pesan403 = $pesan;
+    require ROOT_PATH . DIRECTORY_SEPARATOR . '403.php';
+    exit;
+}
+
+/**
+ * Batasi halaman hanya untuk role tertentu, contoh: require_role(['admin', 'panitia']).
+ * Belum login -> diarahkan ke halaman login. Role tidak diizinkan -> HTTP 403.
+ */
+function require_role(array $allowed_roles): void
 {
     require_login();
-    if (!has_role($role)) {
-        set_flash('danger', 'Anda tidak memiliki hak akses ke halaman tersebut.');
-        redirect(dashboard_path((string) (current_user()['role'] ?? 'siswa')));
+    $role = (string) current_user()['role'];
+    if (!in_array($role, $allowed_roles, true)) {
+        tampilkan_403();
     }
 }
 
@@ -232,8 +389,125 @@ function require_role(string $role): void
 function require_guest(): void
 {
     if (is_logged_in()) {
-        redirect(dashboard_path((string) current_user()['role']));
+        redirect(halaman_awal((string) current_user()['role']));
     }
+}
+
+// ---------------------------------------------------------------------
+// Log aktivitas
+// ---------------------------------------------------------------------
+
+/** Alamat IP klien yang valid (IPv4/IPv6), maksimal 45 karakter. */
+function client_ip(): string
+{
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    return filter_var($ip, FILTER_VALIDATE_IP) ? substr($ip, 0, 45) : '0.0.0.0';
+}
+
+/**
+ * Catat aktivitas penting ke tabel activity_logs.
+ * Kegagalan mencatat log tidak boleh menggagalkan proses utama, sehingga error hanya ditulis ke error_log.
+ */
+function catat_log(PDO $pdo, ?int $user_id, string $aksi, string $keterangan): void
+{
+    try {
+        $stmt = $pdo->prepare(
+            'INSERT INTO activity_logs (user_id, aksi, keterangan, ip_address, created_at) VALUES (?, ?, ?, ?, NOW())'
+        );
+        $stmt->execute([
+            $user_id !== null && $user_id > 0 ? $user_id : null,
+            mb_substr($aksi, 0, 100),
+            $keterangan,
+            client_ip(),
+        ]);
+    } catch (PDOException $ex) {
+        error_log('[PPDB] Gagal mencatat log aktivitas: ' . $ex->getMessage());
+    }
+}
+
+// ---------------------------------------------------------------------
+// Pagination
+// ---------------------------------------------------------------------
+
+/** Hitung data pagination berdasarkan total data dan parameter ?page=. */
+function paginate(int $total, int $perPage = 10): array
+{
+    $perPage = max(1, $perPage);
+    $pages   = max(1, (int) ceil($total / $perPage));
+    $page    = (int) get_str('page');
+    $page    = min(max(1, $page), $pages);
+    $offset  = ($page - 1) * $perPage;
+
+    return [
+        'total'    => $total,
+        'per_page' => $perPage,
+        'pages'    => $pages,
+        'page'     => $page,
+        'offset'   => $offset,
+        'from'     => $total > 0 ? $offset + 1 : 0,
+        'to'       => min($total, $offset + $perPage),
+    ];
+}
+
+/** HTML navigasi halaman Bootstrap, mempertahankan parameter filter yang aktif. */
+function pagination_html(array $pg, string $path, array $params = []): string
+{
+    if ($pg['pages'] <= 1) {
+        return '';
+    }
+
+    $params = array_filter($params, static fn ($v) => $v !== null && $v !== '' && $v !== 0 && $v !== '0');
+    $link   = static function (int $page) use ($path, $params): string {
+        $query = http_build_query(array_merge($params, ['page' => $page]));
+        return e(url($path . '?' . $query));
+    };
+
+    $page  = (int) $pg['page'];
+    $pages = (int) $pg['pages'];
+    $html  = '<nav aria-label="Navigasi halaman"><ul class="pagination pagination-sm mb-0 flex-wrap">';
+
+    $html .= '<li class="page-item ' . ($page <= 1 ? 'disabled' : '') . '"><a class="page-link" href="'
+        . ($page <= 1 ? '#' : $link($page - 1)) . '" aria-label="Sebelumnya">&laquo;</a></li>';
+
+    $start = max(1, $page - 2);
+    $end   = min($pages, $page + 2);
+
+    if ($start > 1) {
+        $html .= '<li class="page-item"><a class="page-link" href="' . $link(1) . '">1</a></li>';
+        if ($start > 2) {
+            $html .= '<li class="page-item disabled"><span class="page-link">&hellip;</span></li>';
+        }
+    }
+    for ($i = $start; $i <= $end; $i++) {
+        $html .= '<li class="page-item ' . ($i === $page ? 'active' : '') . '"'
+            . ($i === $page ? ' aria-current="page"' : '') . '><a class="page-link" href="' . $link($i) . '">' . $i . '</a></li>';
+    }
+    if ($end < $pages) {
+        if ($end < $pages - 1) {
+            $html .= '<li class="page-item disabled"><span class="page-link">&hellip;</span></li>';
+        }
+        $html .= '<li class="page-item"><a class="page-link" href="' . $link($pages) . '">' . $pages . '</a></li>';
+    }
+
+    $html .= '<li class="page-item ' . ($page >= $pages ? 'disabled' : '') . '"><a class="page-link" href="'
+        . ($page >= $pages ? '#' : $link($page + 1)) . '" aria-label="Berikutnya">&raquo;</a></li>';
+
+    return $html . '</ul></nav>';
+}
+
+/** Teks ringkas posisi data, contoh: "Menampilkan 11–20 dari 35 data". */
+function pagination_info(array $pg): string
+{
+    if ((int) $pg['total'] === 0) {
+        return 'Tidak ada data';
+    }
+    return 'Menampilkan ' . $pg['from'] . '–' . $pg['to'] . ' dari ' . $pg['total'] . ' data';
+}
+
+/** Query string aman untuk parameter "kembali ke halaman sebelumnya". */
+function safe_back_query(string $query): string
+{
+    return preg_match('/^[\w=&%+.\-]*$/', $query) ? $query : '';
 }
 
 // ---------------------------------------------------------------------
@@ -312,6 +586,66 @@ function berkas_full_path(string $relPath): string
 function berkas_exists(string $relPath): bool
 {
     return is_file(berkas_full_path($relPath));
+}
+
+// ---------------------------------------------------------------------
+// Helper pas foto siswa (folder images/)
+// ---------------------------------------------------------------------
+
+/** Nama file foto yang aman (hanya nama file, tanpa folder). */
+function foto_basename(?string $foto): string
+{
+    return $foto === null || $foto === '' ? '' : basename(str_replace('\\', '/', $foto));
+}
+
+/** Path fisik pas foto di folder images/. */
+function foto_full_path(?string $foto): string
+{
+    return FOTO_DIR . DIRECTORY_SEPARATOR . foto_basename($foto);
+}
+
+/** Apakah file pas foto benar-benar ada di folder images/. */
+function foto_exists(?string $foto): bool
+{
+    return foto_basename($foto) !== '' && is_file(foto_full_path($foto));
+}
+
+/** URL pas foto, dengan versi berdasarkan waktu modifikasi (agar foto baru langsung tampil). */
+function foto_url(?string $foto): string
+{
+    $name = foto_basename($foto);
+    $ver  = foto_exists($foto) ? (string) filemtime(foto_full_path($foto)) : '1';
+    return url(FOTO_REL . '/' . rawurlencode($name)) . '?v=' . $ver;
+}
+
+/**
+ * HTML thumbnail pas foto 3x4. Jika foto belum ada, tampilkan placeholder avatar.
+ * $width & $height dalam piksel (rasio 3:4, misal 45x60, 90x120, 150x200).
+ */
+function foto_html(?string $foto, string $nama = '', int $width = 45, int $height = 60, string $extraClass = ''): string
+{
+    $style = 'width:' . $width . 'px;height:' . $height . 'px;';
+    if (foto_exists($foto)) {
+        return '<img src="' . e(foto_url($foto)) . '" alt="Pas foto ' . e($nama) . '" width="' . $width . '" height="' . $height
+            . '" class="pas-foto ' . e($extraClass) . '" style="' . $style . '" loading="lazy">';
+    }
+    $fontSize = max(12, (int) round($width * 0.45));
+    return '<div class="pas-foto pas-foto-placeholder ' . e($extraClass) . '" style="' . $style . 'font-size:' . $fontSize . 'px"'
+        . ' title="Belum ada pas foto" role="img" aria-label="Belum ada pas foto"><i class="bi bi-person-fill"></i></div>';
+}
+
+/** Deteksi MIME type berdasarkan isi file (bukan dari browser). */
+function detect_file_mime(string $path): string
+{
+    if (class_exists('finfo')) {
+        $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);
+        return is_string($mime) ? $mime : '';
+    }
+    if (function_exists('mime_content_type')) {
+        $mime = mime_content_type($path);
+        return is_string($mime) ? $mime : '';
+    }
+    return '';
 }
 
 /** Nilai aman untuk sel CSV (mencegah CSV/Formula injection di Excel). */
@@ -426,4 +760,84 @@ function get_jurusan_stats(PDO $pdo, bool $onlyActive = false): array
     }
     unset($row);
     return $rows;
+}
+
+/**
+ * Ubah status verifikasi sebuah pendaftaran (dipakai admin/verifikasi.php & staf/pendaftar_detail.php).
+ * Mencatat ke riwayat_status DAN activity_logs dalam satu transaksi.
+ * Mengembalikan [tipeFlash, pesan].
+ */
+function ubah_status_verifikasi(PDO $pdo, int $pendaftaranId, string $statusBaru, string $catatan, array $aktor): array
+{
+    if (!in_array($statusBaru, STATUS_VERIFIKASI, true)) {
+        return ['danger', 'Status verifikasi tidak valid.'];
+    }
+    if (mb_strlen($catatan) > 1000) {
+        return ['danger', 'Catatan maksimal 1000 karakter.'];
+    }
+    if ($statusBaru === 'Ditolak' && $catatan === '') {
+        return ['danger', 'Catatan wajib diisi saat menolak verifikasi agar siswa tahu apa yang harus diperbaiki.'];
+    }
+
+    try {
+        $pdo->beginTransaction();
+
+        $stmt = $pdo->prepare(
+            'SELECT p.*, s.nama_lengkap FROM pendaftaran p JOIN siswa s ON s.id = p.siswa_id WHERE p.id = ? FOR UPDATE'
+        );
+        $stmt->execute([$pendaftaranId]);
+        $p = $stmt->fetch();
+
+        if (!$p) {
+            $pdo->rollBack();
+            return ['danger', 'Data pendaftaran tidak ditemukan.'];
+        }
+
+        if ($statusBaru === 'Diverifikasi') {
+            $stmt = $pdo->prepare('SELECT COUNT(DISTINCT jenis_berkas) FROM berkas WHERE pendaftaran_id = ?');
+            $stmt->execute([$pendaftaranId]);
+            if ((int) $stmt->fetchColumn() < count(JENIS_BERKAS)) {
+                $pdo->rollBack();
+                return ['warning', 'Tidak dapat memverifikasi: berkas persyaratan belum lengkap (' . count(JENIS_BERKAS) . ' berkas wajib).'];
+            }
+        }
+
+        if ($statusBaru === $p['status_verifikasi'] && $catatan === (string) $p['catatan_admin']) {
+            $pdo->rollBack();
+            return ['info', 'Tidak ada perubahan yang disimpan.'];
+        }
+
+        // Jika status keluar dari "Diverifikasi", hasil seleksi direset agar kuota tetap konsisten
+        $hasilBaru  = $p['hasil_seleksi'];
+        $resetHasil = $statusBaru !== 'Diverifikasi' && $p['hasil_seleksi'] !== 'Belum Ditentukan';
+        if ($resetHasil) {
+            $hasilBaru = 'Belum Ditentukan';
+        }
+
+        $stmt = $pdo->prepare('UPDATE pendaftaran SET status_verifikasi = ?, hasil_seleksi = ?, catatan_admin = ? WHERE id = ?');
+        $stmt->execute([$statusBaru, $hasilBaru, $catatan !== '' ? $catatan : null, $pendaftaranId]);
+
+        $keterangan = $catatan !== '' ? $catatan : 'Status verifikasi diubah dari ' . $p['status_verifikasi'] . ' menjadi ' . $statusBaru . '.';
+        if ($resetHasil) {
+            $keterangan .= ' (Hasil seleksi sebelumnya "' . $p['hasil_seleksi'] . '" direset menjadi Belum Ditentukan.)';
+        }
+        add_riwayat($pdo, $pendaftaranId, 'Verifikasi: ' . $statusBaru, $keterangan, (string) $aktor['nama']);
+
+        catat_log(
+            $pdo,
+            (int) $aktor['id'],
+            'Ubah Status Verifikasi',
+            $p['no_pendaftaran'] . ' (' . $p['nama_lengkap'] . '): ' . $p['status_verifikasi'] . ' → ' . $statusBaru . '.'
+                . ($catatan !== '' ? ' Catatan: ' . $catatan : '')
+                . ($resetHasil ? ' Hasil seleksi direset.' : '')
+        );
+
+        $pdo->commit();
+        return ['success', 'Status verifikasi ' . $p['no_pendaftaran'] . ' berhasil diubah menjadi ' . $statusBaru . '.'];
+    } catch (PDOException $ex) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        return ['danger', 'Gagal menyimpan perubahan status verifikasi.'];
+    }
 }

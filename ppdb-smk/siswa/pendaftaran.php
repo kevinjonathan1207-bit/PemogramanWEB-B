@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../config/app.php';
 
-require_role('siswa');
+require_role(['siswa']);
 
 $user  = current_user();
 $siswa = get_siswa_by_user($pdo, (int) $user['id']);
@@ -64,6 +64,9 @@ if (is_post()) {
             'Pendaftaran dikirim untuk jurusan ' . $jurusan['nama_jurusan'] . ' (' . $jurusan['kode'] . ').',
             (string) $user['nama']
         );
+
+        catat_log($pdo, (int) $user['id'], 'Pendaftaran Jurusan', 'Mendaftar dengan nomor ' . $noPendaftaran . ' ke jurusan '
+            . $jurusan['nama_jurusan'] . ' (' . $jurusan['kode'] . ').');
 
         $pdo->commit();
 
