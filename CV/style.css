@@ -1,0 +1,181 @@
+/* ===== Warna & ukuran dasar ===== */
+:root {
+  --coklat-tua: #5c3f33;
+  --coklat: #9c705f;
+  --teks: #3e3e3e;
+  --hitam: #111111;
+  --latar: #eef0f4;
+  --kertas: #ffffff;
+  --sidebar: 250px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--latar);
+  color: var(--teks);
+  font-family: "Nunito", sans-serif;
+  line-height: 1.5;
+  padding: 40px 16px;
+}
+
+a { color: inherit; text-decoration: none; }
+a:hover { color: var(--coklat); }
+
+/* ===== Lembar CV ===== */
+.cv {
+  max-width: 880px;
+  margin: 0 auto;
+  background: var(--kertas);
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
+  padding: 40px 40px 56px;
+}
+
+/* ===== Header: foto + pita nama ===== */
+.hero {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  min-height: 230px;
+}
+
+.hero-band {
+  flex: 1;
+  background: var(--coklat-tua);
+  border-radius: 28px;
+  margin-left: 50px;
+  padding: 40px 32px 40px calc(var(--sidebar) - 10px);
+  min-height: 170px;
+  display: flex;
+  align-items: center;
+}
+
+.foto {
+  position: absolute;
+  left: 0;
+  top: 36px;
+  width: 200px;
+  height: 200px;
+  object-fit: cover;
+  border-radius: 16px;
+}
+
+h1 {
+  font-family: "Archivo", sans-serif;
+  font-weight: 800;
+  color: #fff;
+  font-size: 2.6rem;
+  line-height: 1.12;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* ===== Dua kolom ===== */
+.grid {
+  display: grid;
+  grid-template-columns: var(--sidebar) 1fr;
+  margin-top: 36px;
+}
+
+.sidebar { padding-right: 24px; }
+
+.konten {
+  border-left: 2px solid var(--coklat);
+  padding-left: 28px;
+  margin-top: -40px; /* garis dimulai sejajar bagian Tentang Saya */
+}
+
+section { margin-bottom: 30px; }
+.konten section:first-child { padding-top: 0; }
+
+h2 {
+  font-family: "Archivo", sans-serif;
+  font-weight: 800;
+  color: var(--coklat);
+  font-size: 0.95rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+/* ===== Sidebar ===== */
+.kontak { list-style: none; }
+.kontak li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 0.8rem;
+  color: var(--hitam);
+  overflow-wrap: anywhere;
+}
+
+.ikon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--coklat);
+  display: grid;
+  place-items: center;
+}
+.ikon svg { width: 16px; height: 16px; fill: #fff; }
+.ikon.outline { background: none; }
+.ikon.outline svg { width: 30px; height: 30px; fill: none; stroke: var(--coklat); stroke-width: 2.2; }
+.ikon.outline .dot { fill: var(--coklat); stroke: none; }
+
+.item-kiri { margin-bottom: 16px; letter-spacing: 0.04em; }
+.item-kiri .nama { font-family: "Open Sans", sans-serif; color: var(--hitam); font-size: 0.9rem; line-height: 1.25; }
+.item-kiri .tahun,
+.item-kiri .ket { font-size: 0.9rem; }
+
+/* ===== Konten kanan ===== */
+.tentang {
+  font-size: 1.02rem;
+  line-height: 1.75;
+  text-align: justify;
+}
+
+.entri { margin-bottom: 20px; }
+.entri h3 {
+  font-family: "Open Sans", sans-serif;
+  font-weight: 700;
+  color: var(--hitam);
+  font-size: 1.05rem;
+  letter-spacing: 0.05em;
+}
+.peran {
+  font-family: "Open Sans", sans-serif;
+  color: var(--hitam);
+  font-size: 0.9rem;
+  letter-spacing: 0.05em;
+  margin-bottom: 8px;
+}
+
+.daftar { padding-left: 20px; font-size: 0.85rem; }
+.daftar li { margin-bottom: 2px; }
+.sidebar .daftar { font-size: 0.9rem; }
+
+/* ===== Layar kecil (HP) ===== */
+@media (max-width: 720px) {
+  body { padding: 0; }
+  .cv { border-radius: 0; padding: 24px 20px 40px; }
+
+  .hero { flex-direction: column; align-items: center; min-height: 0; }
+  .foto { position: static; width: 160px; height: 160px; margin-bottom: -40px; z-index: 1; }
+  .hero-band {
+    width: 100%;
+    margin-left: 0;
+    padding: 60px 20px 28px;
+    min-height: 0;
+    justify-content: center;
+    text-align: center;
+  }
+  h1 { font-size: 1.9rem; }
+
+  .grid { grid-template-columns: 1fr; margin-top: 28px; }
+  .sidebar { padding-right: 0; order: 2; border-top: 2px solid var(--coklat); padding-top: 28px; }
+  .konten { border-left: none; padding-left: 0; margin-top: 0; order: 1; }
+  .tentang { text-align: left; }
+}
